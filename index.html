@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Content Queue</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,wght@0,300;0,400;1,300&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0e0e0e;
+    --surface: #161616;
+    --surface2: #1e1e1e;
+    --border: rgba(255,255,255,0.07);
+    --border-hover: rgba(255,255,255,0.14);
+    --text: #f0ede6;
+    --text-muted: #888;
+    --text-dim: #555;
+    --accent: #c8a96e;
+    --accent-dim: rgba(200,169,110,0.12);
+    --accent-glow: rgba(200,169,110,0.25);
+    --green: #4a9b6f;
+    --green-dim: rgba(74,155,111,0.12);
+    --red: #c0574a;
+    --red-dim: rgba(192,87,74,0.1);
+    --blue: #5a8fc0;
+    --blue-dim: rgba(90,143,192,0.12);
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    padding: 2rem 1rem;
+  }
+
+  .wrap { max-width: 680px; margin: 0 auto; }
+
+  .masthead {
+    margin-bottom: 2.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 0.5px solid var(--border);
+  }
+
+  .masthead-eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+
+  .masthead h1 {
+    font-family: 'Fraunces', serif;
+    font-weight: 300;
+    font-size: 28px;
+    color: var(--text);
+    line-height: 1.2;
+  }
+
+  .masthead h1 em {
+    font-style: italic;
+    color: var(--accent);
+  }
+
+  .masthead p {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 6px;
+    line-height: 1.6;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 2px;
+    margin-bottom: 2rem;
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 3px;
+  }
+
+  .tab {
+    flex: 1;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 7px 10px;
+    cursor: pointer;
+    border: none;
+    background: none;
+    color: var(--text-dim);
+    border-radius: 6px;
+    transition: all 0.15s;
+  }
+
+  .tab:hover { color: var(--text-muted); }
+
+  .tab.active {
+    background: var(--surface2);
+    color: var(--accent);
+    border: 0.5px solid var(--border-hover);
+  }
+
+  .section { display: none; }
+  .section.active { display: block; }
+
+  .group-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin: 1.5rem 0 0.75rem;
+    padding-bottom: 6px;
+    border-bottom: 0.5px solid var(--border);
+  }
+
+  .field { margin-bottom: 1rem; }
+
+  .field label {
+    display: block;
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+    font-weight: 400;
+  }
+
+  .field input,
+  .field textarea,
+  .field select {
+    width: 100%;
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 300;
+    padding: 9px 12px;
+    outline: none;
+    transition: border-color 0.15s;
+    -webkit-appearance: none;
+  }
+
+  .field input:focus,
+  .field textarea:focus,
+  .field select:focus {
+    border-color: var(--accent);
+  }
+
+  .field textarea { height: 96px; resize: vertical; line-height: 1.6; }
+
+  .field select { cursor: pointer; }
+
+  .field select option { background: #1e1e1e; }
+
+  .field .hint {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 4px;
+    line-height: 1.5;
+  }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .btn-row { display: flex; gap: 8px; margin-top: 1.25rem; }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #0e0e0e;
+    border: none;
+    padding: 9px 20px;
+    border-radius: var(--radius);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+
+  .btn-primary:hover { opacity: 0.85; }
+
+  .btn-secondary {
+    background: none;
+    border: 0.5px solid var(--border-hover);
+    color: var(--text-muted);
+    padding: 9px 20px;
+    border-radius: var(--radius);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 1rem;
+  }
+
+  .toggle-row input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .toggle-row label {
+    font-size: 13px;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .action-block { display: none; }
+  .action-block.visible { display: block; }
+
+  .toast {
+    background: var(--green-dim);
+    border: 0.5px solid var(--green);
+    color: var(--green);
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    margin-bottom: 1.25rem;
+    display: none;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+
+  .error-toast {
+    background: var(--red-dim);
+    border: 0.5px solid var(--red);
+    color: var(--red);
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    margin-bottom: 1.25rem;
+    display: none;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+
+  .post-card {
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1rem 1.25rem;
+    margin-bottom: 10px;
+    background: var(--surface);
+    transition: border-color 0.15s;
+  }
+
+  .post-card:hover { border-color: var(--border-hover); }
+
+  .post-card-title {
+    font-family: 'Fraunces', serif;
+    font-weight: 300;
+    font-size: 15px;
+    color: var(--text);
+    margin-bottom: 6px;
+    line-height: 1.3;
+  }
+
+  .post-card-meta {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .post-card-desc {
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.55;
+  }
+
+  .post-card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 0.5px solid var(--border);
+  }
+
+  .badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    padding: 3px 8px;
+    border-radius: 4px;
+    text-transform: uppercase;
+  }
+
+  .badge-live { background: var(--green-dim); color: var(--green); }
+  .badge-sched { background: rgba(200,169,110,0.1); color: var(--accent); }
+  .badge-cat { background: var(--blue-dim); color: var(--blue); }
+  .badge-action { background: var(--surface2); color: var(--text-dim); border: 0.5px solid var(--border); }
+
+  .del-btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    color: var(--red);
+    background: none;
+    border: none;
+    cursor: pointer;
+    opacity: 0.6;
+    transition: opacity 0.15s;
+    text-transform: uppercase;
+  }
+
+  .del-btn:hover { opacity: 1; }
+
+  .empty {
+    text-align: center;
+    padding: 3rem 1rem;
+    color: var(--text-dim);
+    font-size: 13px;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.04em;
+  }
+
+  .feed-url-bar {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 1.25rem;
+  }
+
+  .feed-url-bar .label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  .feed-url-bar .url {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    flex: 1;
+    word-break: break-all;
+  }
+
+  .xml-box {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 360px;
+    overflow-y: auto;
+    line-height: 1.7;
+  }
+
+  .xml-box .xml-tag { color: #5a8fc0; }
+  .xml-box .xml-val { color: #c8a96e; }
+
+  .setup-step {
+    display: flex;
+    gap: 14px;
+    margin-bottom: 1.25rem;
+    align-items: flex-start;
+  }
+
+  .step-num {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--surface2);
+    border: 0.5px solid var(--border-hover);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .step-body { font-size: 13px; color: var(--text-muted); line-height: 1.65; }
+  .step-body strong { color: var(--text); font-weight: 400; }
+  .step-body code {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    background: var(--surface2);
+    border: 0.5px solid var(--border);
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: var(--accent);
+  }
+
+  .divider {
+    border: none;
+    border-top: 0.5px solid var(--border);
+    margin: 1.5rem 0;
+  }
+
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+    margin-bottom: 1.5rem;
+  }
+
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text-dim);
+  }
+
+  .status-dot.configured { background: var(--green); }
+
+  .token-notice {
+    background: var(--accent-dim);
+    border: 0.5px solid var(--accent);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    font-size: 12px;
+    color: var(--accent);
+    line-height: 1.6;
+    margin-bottom: 1.25rem;
+  }
+
+  .token-notice strong { font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="masthead">
+    <div class="masthead-eyebrow">Build With Bee</div>
+    <h1>Content <em>Queue</em></h1>
+    <p>Add posts here. They flow to HelloWoofy automatically via RSS.</p>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('add', this)">Add post</button>
+    <button class="tab" onclick="switchTab('queue', this)">Queue</button>
+    <button class="tab" onclick="switchTab('feed', this)">RSS feed</button>
+    <button class="tab" onclick="switchTab('setup', this)">Setup</button>
+  </div>
+
+  <!-- ADD POST -->
+  <div class="section active" id="tab-add">
+    <div id="toast" class="toast">✓ Post added and feed updated</div>
+    <div id="error-toast" class="error-toast"></div>
+
+    <div class="group-label">Core content</div>
+
+    <div class="field">
+      <label>Title</label>
+      <input type="text" id="post-title" placeholder="e.g. 3 mistakes men make when dressing for a client meeting" />
+    </div>
+
+    <div class="field">
+      <label>Content / caption</label>
+      <textarea id="post-desc" placeholder="The full caption or body copy..."></textarea>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>Hashtags</label>
+        <input type="text" id="post-hashtags" placeholder="#mensstyle #coloradomastermind" />
+        <div class="hint">Space or comma separated</div>
+      </div>
+      <div class="field">
+        <label>Emojis</label>
+        <input type="text" id="post-emojis" placeholder="🔥 💡 ✅" />
+      </div>
+    </div>
+
+    <div class="group-label">Organization</div>
+
+    <div class="row">
+      <div class="field">
+        <label>Category</label>
+        <select id="post-category">
+          <option value="">Select category</option>
+          <option value="Ancient Cosmic">Ancient Cosmic</option>
+          <option value="CoMM">CoMM</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Schedule date/time (optional)</label>
+        <input type="datetime-local" id="post-date" />
+      </div>
+    </div>
+
+    <div class="group-label">Media &amp; links</div>
+
+    <div class="row">
+      <div class="field">
+        <label>Image URL (optional)</label>
+        <input type="text" id="post-img" placeholder="https://..." />
+        <div class="hint">Stock image from Pexels, Unsplash, etc.</div>
+      </div>
+      <div class="field">
+        <label>Article / source link (optional)</label>
+        <input type="text" id="post-link" placeholder="https://..." />
+      </div>
+    </div>
+
+    <div class="group-label">Platform-specific (IG, Pinterest, GMB, Alexa)</div>
+
+    <div class="toggle-row">
+      <input type="checkbox" id="has-action" onchange="toggleAction()" />
+      <label for="has-action">Include a call-to-action / action URL for this post</label>
+    </div>
+
+    <div class="action-block" id="action-block">
+      <div class="row">
+        <div class="field">
+          <label>Action URL</label>
+          <input type="text" id="post-action-url" placeholder="https://..." />
+        </div>
+        <div class="field">
+          <label>Action type</label>
+          <select id="post-action-type">
+            <option value="">Select type</option>
+            <option value="IG Story">IG Story</option>
+            <option value="Pinterest">Pinterest</option>
+            <option value="GMB">GMB</option>
+            <option value="Alexa">Alexa</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-primary" onclick="submitPost()">Add to queue</button>
+      <button class="btn-secondary" onclick="clearForm()">Clear</button>
+    </div>
+  </div>
+
+  <!-- QUEUE -->
+  <div class="section" id="tab-queue">
+    <div id="queue-list"></div>
+  </div>
+
+  <!-- FEED -->
+  <div class="section" id="tab-feed">
+    <div class="feed-url-bar">
+      <span class="label">Feed URL</span>
+      <span class="url" id="feed-url-display">Loading...</span>
+      <button class="btn-secondary" style="padding:6px 12px;font-size:10px;" onclick="copyFeedUrl()">Copy</button>
+    </div>
+    <p style="font-size:12px;color:var(--text-dim);margin-bottom:1rem;line-height:1.6;">
+      Live preview of your RSS XML. HelloWoofy polls this URL automatically.
+    </p>
+    <div class="xml-box" id="xml-preview">Loading feed...</div>
+  </div>
+
+  <!-- SETUP -->
+  <div class="section" id="tab-setup">
+    <div class="token-notice">
+      <strong>One-time setup required.</strong> You need a GitHub personal access token so this tool can write your feed.xml automatically. Follow the steps below.
+    </div>
+
+    <div class="field">
+      <label>GitHub Personal Access Token</label>
+      <input type="password" id="gh-token" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" oninput="saveToken()" />
+      <div class="hint">Stored only in your browser. Never sent anywhere except GitHub's API.</div>
+    </div>
+
+    <div class="field">
+      <label>GitHub Username</label>
+      <input type="text" id="gh-user" placeholder="yourusername" oninput="saveConfig()" />
+    </div>
+
+    <div class="field">
+      <label>Repository Name</label>
+      <input type="text" id="gh-repo" placeholder="content-queue" oninput="saveConfig()" />
+    </div>
+
+    <div class="status-bar">
+      <div class="status-dot" id="config-dot"></div>
+      <span id="config-status">Not configured</span>
+    </div>
+
+    <hr class="divider" />
+
+    <div class="group-label">Deployment steps</div>
+
+    <div class="setup-step">
+      <div class="step-num">1</div>
+      <div class="step-body"><strong>Create a GitHub repo</strong> named <code>content-queue</code> (or whatever you like). Make it public so Netlify can access it.</div>
+    </div>
+
+    <div class="setup-step">
+      <div class="step-num">2</div>
+      <div class="step-body"><strong>Upload these project files</strong> to that repo. Drag and drop them into the GitHub interface, or use GitHub Desktop if you prefer.</div>
+    </div>
+
+    <div class="setup-step">
+      <div class="step-num">3</div>
+      <div class="step-body"><strong>Create a GitHub personal access token</strong> at <code>github.com → Settings → Developer Settings → Personal Access Tokens → Fine-grained tokens</code>. Give it <code>Contents: Read and Write</code> permission on your repo only. Paste it in the field above.</div>
+    </div>
+
+    <div class="setup-step">
+      <div class="step-num">4</div>
+      <div class="step-body"><strong>Connect Netlify to your GitHub repo</strong> at <code>netlify.com → Add new site → Import from Git</code>. Netlify will auto-detect the <code>netlify.toml</code> config and deploy everything automatically.</div>
+    </div>
+
+    <div class="setup-step">
+      <div class="step-num">5</div>
+      <div class="step-body"><strong>Add your token to Netlify's environment variables</strong> under <code>Site settings → Environment variables</code>. Add <code>GITHUB_TOKEN</code>, <code>GITHUB_USER</code>, and <code>GITHUB_REPO</code> so the serverless function can write back to GitHub.</div>
+    </div>
+
+    <div class="setup-step">
+      <div class="step-num">6</div>
+      <div class="step-body"><strong>Point HelloWoofy at your feed URL</strong> which will be <code>yoursite.netlify.app/feed.xml</code>. Go to Library → RSS → Manage RSS and paste it in. Done forever.</div>
+    </div>
+
+    <hr class="divider" />
+    <p style="font-size:12px;color:var(--text-dim);line-height:1.7;">
+      Once deployed, every post you add here automatically commits an updated <code>feed.xml</code> to your GitHub repo, which triggers Netlify to redeploy, which HelloWoofy picks up within the hour. You never touch a file again.
+    </p>
+  </div>
+
+</div>
+
+<script>
+let posts = [];
+try { posts = JSON.parse(localStorage.getItem('cq_posts') || '[]'); } catch(e) {}
+
+function getConfig() {
+  return {
+    token: localStorage.getItem('cq_gh_token') || '',
+    user: localStorage.getItem('cq_gh_user') || '',
+    repo: localStorage.getItem('cq_gh_repo') || ''
+  };
+}
+
+function saveToken() {
+  localStorage.setItem('cq_gh_token', document.getElementById('gh-token').value.trim());
+  updateConfigStatus();
+}
+
+function saveConfig() {
+  localStorage.setItem('cq_gh_user', document.getElementById('gh-user').value.trim());
+  localStorage.setItem('cq_gh_repo', document.getElementById('gh-repo').value.trim());
+  updateConfigStatus();
+}
+
+function updateConfigStatus() {
+  const c = getConfig();
+  const ok = c.token && c.user && c.repo;
+  document.getElementById('config-dot').className = 'status-dot' + (ok ? ' configured' : '');
+  document.getElementById('config-status').textContent = ok
+    ? 'Configured — ' + c.user + '/' + c.repo
+    : 'Not configured';
+}
+
+function loadSetupFields() {
+  const c = getConfig();
+  if (c.token) document.getElementById('gh-token').value = c.token;
+  if (c.user) document.getElementById('gh-user').value = c.user;
+  if (c.repo) document.getElementById('gh-repo').value = c.repo;
+  updateConfigStatus();
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+  if (name === 'queue') renderQueue();
+  if (name === 'feed') renderFeedTab();
+  if (name === 'setup') loadSetupFields();
+}
+
+function toggleAction() {
+  document.getElementById('action-block').classList.toggle('visible', document.getElementById('has-action').checked);
+}
+
+function showToast(id, msg) {
+  const el = document.getElementById(id);
+  if (msg) el.textContent = msg;
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 3500);
+}
+
+async function submitPost() {
+  const title = document.getElementById('post-title').value.trim();
+  const desc = document.getElementById('post-desc').value.trim();
+  if (!title || !desc) { showToast('error-toast', '✕ Title and content are required'); return; }
+
+  const post = {
+    id: Date.now(),
+    title,
+    desc,
+    hashtags: document.getElementById('post-hashtags').value.trim(),
+    emojis: document.getElementById('post-emojis').value.trim(),
+    category: document.getElementById('post-category').value,
+    date: document.getElementById('post-date').value || new Date().toISOString(),
+    img: document.getElementById('post-img').value.trim(),
+    link: document.getElementById('post-link').value.trim(),
+    actionUrl: document.getElementById('post-action-url').value.trim(),
+    actionType: document.getElementById('post-action-type').value,
+    added: new Date().toISOString()
+  };
+
+  posts.unshift(post);
+  localStorage.setItem('cq_posts', JSON.stringify(posts));
+
+  // try to push to Netlify function
+  try {
+    const res = await fetch('/.netlify/functions/update-feed', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ posts })
+    });
+    if (!res.ok) throw new Error('Function error');
+    showToast('toast', '✓ Post added and feed updated');
+  } catch(e) {
+    showToast('toast', '✓ Post saved locally (deploy to sync feed)');
+  }
+
+  clearForm();
+}
+
+function clearForm() {
+  ['post-title','post-desc','post-hashtags','post-emojis','post-img','post-link','post-action-url','post-date'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('post-category').value = '';
+  document.getElementById('post-action-type').value = '';
+  document.getElementById('has-action').checked = false;
+  document.getElementById('action-block').classList.remove('visible');
+}
+
+function deletePost(id) {
+  posts = posts.filter(p => p.id !== id);
+  localStorage.setItem('cq_posts', JSON.stringify(posts));
+  renderQueue();
+}
+
+function esc(s) {
+  if (!s) return '';
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderQueue() {
+  const el = document.getElementById('queue-list');
+  if (!posts.length) {
+    el.innerHTML = '<div class="empty">No posts yet. Add your first post.</div>';
+    return;
+  }
+  el.innerHTML = posts.map(p => {
+    const d = new Date(p.date);
+    const scheduled = d > new Date();
+    const statusBadge = scheduled
+      ? `<span class="badge badge-sched">Scheduled ${d.toLocaleDateString()}</span>`
+      : `<span class="badge badge-live">Live</span>`;
+    const catBadge = p.category ? `<span class="badge badge-cat">${esc(p.category)}</span>` : '';
+    const actionBadge = p.actionType ? `<span class="badge badge-action">${esc(p.actionType)}</span>` : '';
+    return `<div class="post-card">
+      <div class="post-card-title">${esc(p.title)}</div>
+      <div class="post-card-meta">${statusBadge}${catBadge}${actionBadge}</div>
+      <div class="post-card-desc">${esc(p.desc).substring(0,200)}${p.desc.length > 200 ? '...' : ''}</div>
+      <div class="post-card-footer">
+        <span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);letter-spacing:0.04em;">Added ${new Date(p.added).toLocaleDateString()}</span>
+        <button class="del-btn" onclick="deletePost(${p.id})">Remove</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function generateXML() {
+  const c = getConfig();
+  const siteUrl = c.user && c.repo
+    ? `https://${c.user}.github.io/${c.repo}`
+    : 'https://yoursite.netlify.app';
+  const now = new Date().toUTCString();
+  const items = posts.map(p => {
+    const pubDate = new Date(p.date).toUTCString();
+    const link = p.link || siteUrl;
+    const fullContent = [p.desc, p.hashtags, p.emojis].filter(Boolean).join('\n\n');
+    const enc = p.img ? `\n    <enclosure url="${esc(p.img)}" type="image/jpeg" length="0" />` : '';
+    const cat = p.category ? `\n    <category>${esc(p.category)}</category>` : '';
+    const actionUrl = p.actionUrl ? `\n    <actionUrl>${esc(p.actionUrl)}</actionUrl>` : '';
+    const actionType = p.actionType ? `\n    <actionType>${esc(p.actionType)}</actionType>` : '';
+    return `  <item>
+    <title>${esc(p.title)}</title>
+    <description>${esc(p.desc)}</description>
+    <content:encoded><![CDATA[${fullContent}]]></content:encoded>
+    <link>${esc(link)}</link>
+    <pubDate>${pubDate}</pubDate>${cat}${actionUrl}${actionType}${enc}
+    <guid isPermaLink="false">${p.id}</guid>
+  </item>`;
+  }).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Content Queue</title>
+    <link>${siteUrl}</link>
+    <description>Automated content pipeline — Build With Bee</description>
+    <lastBuildDate>${now}</lastBuildDate>
+${items}
+  </channel>
+</rss>`;
+}
+
+function renderFeedTab() {
+  const c = getConfig();
+  const url = c.user && c.repo
+    ? `https://${c.user}.github.io/${c.repo}/feed.xml`
+    : 'yoursite.netlify.app/feed.xml';
+  document.getElementById('feed-url-display').textContent = url;
+  document.getElementById('xml-preview').textContent = generateXML();
+}
+
+function copyFeedUrl() {
+  const url = document.getElementById('feed-url-display').textContent;
+  navigator.clipboard.writeText(url).then(() => {
+    event.target.textContent = 'Copied!';
+    setTimeout(() => event.target.textContent = 'Copy', 1500);
+  });
+}
+
+renderQueue();
+</script>
+</body>
+</html>
